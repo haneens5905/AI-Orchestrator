@@ -142,11 +142,14 @@ AI-Orchestrator/
 │   ├── technical_report.pdf
 │   ├── final_presentation.pdf
 │   └── architecture.png
+├── outputs/
+│   └── demo_run.txt            # saved output of the four demo scenarios
+├── .gitignore                  # keeps .env, venv/, chroma_db/ and notebook checkpoints out of Git
 ├── requirements.txt
 └── README.md
 ```
 
-The SQLite database (`data/sprints_learner_db.db`) and the ChromaDB index (`chroma_db/`) are created automatically on the first run, so they do not need to be committed.
+The SQLite database (`data/sprints_learner_db.db`) and the ChromaDB index (`chroma_db/`) are created automatically on the first run, so they do not need to be committed. The `.env` file with the API key is not part of the repository.
 
 ## Getting started
 
