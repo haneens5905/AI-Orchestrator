@@ -1,7 +1,8 @@
 import csv
 import sqlite3
 import json
-from langchain_core.tools import Tool
+from pydantic import BaseModel, Field
+from langchain_core.tools import tool
 
 CSV_PATH = "data/sprints_learner_db.csv"
 DB_PATH = "data/sprints_learner_db.db"
@@ -75,21 +76,23 @@ def run_sql_query(query: str) -> str:
         return json.dumps({"status": "unable_to_verify", "reason": str(e)})
 
 
-sql_tool = Tool(
-    name="LearnerDatabase",
-    func=run_sql_query,
-    description=(
-        "Runs a read-only SQL SELECT query on the Sprints learner database "
-        "and returns the rows as JSON. "
-        "Table: learners. Columns: learner_id, name, bootcamp_track, "
-        "completed_modules, python_assignment_score, target_salary_egp, "
-        "preferred_employers, readiness_status. "
-        "readiness_status values: 'Ready for Placement', 'In Progress', "
-        "'Needs Review', 'Dropped'. "
-        "preferred_employers is one text like 'Fawry, Swvl', so search it "
-        "with LIKE '%Fawry%'. Input: one SQL SELECT query as text."
-    ),
-)
+class SQLInput(BaseModel):
+    """Sprint 2 (module 3.1): the exact input the SQL tool accepts."""
+    query: str = Field(description="one SQL SELECT query on the learners table")
+
+
+@tool("LearnerDatabase", args_schema=SQLInput)
+def sql_tool(query: str) -> str:
+    """Runs a read-only SQL SELECT query on the Sprints learner database and returns the rows as JSON.
+    Use it for any question about learners: completed modules, python assignment score,
+    target salary in EGP, preferred employers and readiness status.
+    Table: learners. Columns: learner_id, name, bootcamp_track, completed_modules,
+    python_assignment_score, target_salary_egp, preferred_employers, readiness_status.
+    readiness_status values: 'Ready for Placement', 'In Progress', 'Needs Review', 'Dropped'.
+    preferred_employers is one text like 'Fawry, Swvl', so search it with LIKE '%Fawry%'.
+    Returns {"status": "ok", "rows": [...]} or {"status": "unable_to_verify", "reason": "..."}
+    if the query is not a SELECT or the database fails."""
+    return run_sql_query(query)
 
 
 if __name__ == "__main__":
@@ -97,4 +100,4 @@ if __name__ == "__main__":
     print(run_sql_query("SELECT name, target_salary_egp FROM learners WHERE name = 'Mona Ali'"))
     print(run_sql_query("DELETE FROM learners"))
     print(run_sql_query("SELECT * FROM students"))
-    print(sql_tool.invoke("SELECT COUNT(*) AS total FROM learners"))
+    print(sql_tool.invoke({"query": "SELECT COUNT(*) AS total FROM learners"}))

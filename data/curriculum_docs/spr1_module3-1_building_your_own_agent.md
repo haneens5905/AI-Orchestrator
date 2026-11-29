@@ -1,6 +1,4 @@
-# Module 3.1: Building Your Own Agent
-
-Sprints AI and Machine Learning advanced track, Sprint 1 (LangChain).
+# Sprint 1, Module 3, Part 1: Building Your Own Agent
 
 An agent is an AI that decides for itself which tools to use and in what order, looping through think, act and observe until it has an answer for the user's goal.
 
@@ -13,24 +11,16 @@ A chain follows steps you hard-coded. That breaks when a request is unexpected. 
 
 ## Key terms
 
-| Term | In plain words |
-| --- | --- |
-| Agent | An AI that decides which tools to call and what to do next based on what it has seen so far. |
-| ReAct | Short for Reason + Act. The AI alternates between thinking, using a tool, and reading the result. |
-| Agent scratchpad | The agent's working notes inside the prompt. It holds its earlier thoughts, tool calls and results so it knows what it has already done. |
-| AgentExecutor | The runner that drives the loop. It calls the AI, runs the tool the AI picked, feeds the result back, and stops when the AI gives a final answer. |
-| ConversationBufferMemory | Memory that stores the full chat so the agent remembers earlier turns. |
-| Self-Ask with Search | An agent style that breaks a hard question into smaller sub-questions and answers each one with a search tool. |
+- Agent: an AI that decides which tools to call and what to do next based on what it has seen so far.
+- ReAct: short for Reason + Act. The AI alternates between thinking, using a tool, and reading the result.
+- Agent scratchpad: the agent's working notes inside the prompt. It holds its earlier thoughts, tool calls and results so it knows what it has already done.
+- AgentExecutor: the runner that drives the loop. It calls the AI, runs the tool the AI picked, feeds the result back, and stops when the AI gives a final answer.
+- ConversationBufferMemory: memory that stores the full chat so the agent remembers earlier turns.
+- Self-Ask with Search: an agent style that breaks a hard question into smaller sub-questions and answers each one with a search tool.
 
 ## The ReAct loop
 
-Each round has three parts:
-
-1. Thought: the AI reasons about what it needs.
-2. Action: it picks a tool and the input to give it.
-3. Observation: the tool's result is added to the scratchpad.
-
-This repeats until the AI decides it has enough, and then it writes the final answer. An illustrative trace for a London weather question:
+Each round has three parts: Thought (the AI reasons about what it needs), Action (it picks a tool and the input to give it), and Observation (the tool's result is added to the scratchpad). This repeats until the AI decides it has enough, and then it writes the final answer. An illustrative trace for the London weather question:
 
 ```
 Thought: I need the current weather in London.
@@ -47,14 +37,14 @@ The rule behind it:
 State_{t+1} = LLM(Query, Memory, Scratchpad_t plus {Thought_t, Action_t, Observation_t})
 ```
 
-Plain words: at every step, the AI looks at the question, the memory, and everything in the scratchpad so far. Then the newest thought, action and observation are added to the scratchpad, and it goes again. It stops when no more actions are needed.
+At every step, the AI looks at the question, the memory, and everything in the scratchpad so far. Then the newest thought, action and observation are added to the scratchpad, and it goes again. It stops when no more actions are needed.
 
 ## The five steps
 
 1. Define the tools. Each tool needs a clear name and description, because the AI reads those to decide when to use it.
 2. Set up the AI and the prompt. Use a very low temperature (0). The prompt must include the chat history, the user's question and the agent scratchpad.
-3. Build the agent core with a constructor like `create_react_agent`, which combines the AI, the tools and the prompt.
-4. Wrap it in an `AgentExecutor` together with the tools and memory. Turn on `verbose=True` to see every step.
+3. Build the agent core with a constructor like create_react_agent, which combines the AI, the tools and the prompt.
+4. Wrap it in an AgentExecutor together with the tools and memory. Turn on verbose=True to see every step.
 5. Run it with the user's question and watch the loop until it returns the final answer.
 
 ## Demo 1: Creating a custom tool
@@ -76,11 +66,9 @@ weather_tool = Tool(
 )
 ```
 
-What each part does:
-
 - The function takes a city and returns a weather text. Here the data is fake (a small dictionary) to keep the demo simple. In real life it would call a weather API.
-- `.get(city.lower(), default)` looks up the city in lowercase and returns the default if the city is not in the dictionary.
-- `Tool(...)` wraps the function. `name` is what the AI calls it, `func` is the function that runs, and `description` is how the AI knows when to use it.
+- .get(city.lower(), default) looks up the city in lowercase and returns the default if the city is not in the dictionary.
+- Tool(...) wraps the function. name is what the AI calls it, func is the function that runs, and description is how the AI knows when to use it.
 - The description is the most important part. A vague description leads to the wrong tool being used. Say what it does, what input it expects, and what it returns.
 
 ## Demo 2: Building and running a ReAct agent
@@ -103,23 +91,16 @@ response = executor.invoke({"input": "What should I wear in London today based o
 print(response["output"])
 ```
 
-What each part does:
-
-- `temperature=0` makes the AI pick tools and write inputs the same way every time, which avoids made-up tool names.
-- `tools = [weather_tool]` is the list of tools the agent is allowed to use.
-- `hub.pull("hwchase17/react")` downloads a ready-made ReAct prompt from the LangChain Hub, so you do not write the Thought/Action/Observation format yourself.
-- `create_react_agent` combines the AI, the tools and the prompt into the agent brain.
-- `AgentExecutor` runs the loop. `verbose=True` prints each thought, action and observation, which is the best way to see how an agent works.
-- `executor.invoke({"input": ...})` starts it. The final answer is in `response["output"]`.
+- temperature=0 makes the AI pick tools and write inputs the same way every time, which avoids made-up tool names.
+- tools = [weather_tool] is the list of tools the agent is allowed to use.
+- hub.pull("hwchase17/react") downloads a ready-made ReAct prompt from the LangChain Hub, so you do not write the Thought/Action/Observation format yourself.
+- create_react_agent combines the AI, the tools and the prompt into the agent brain. AgentExecutor runs the loop. verbose=True prints each thought, action and observation, which is the best way to see how an agent works.
+- executor.invoke({"input": ...}) starts it. The final answer is in response["output"].
+- The hwchase17/react prompt does not appear to include a chat_history placeholder, so the memory may be attached but never actually show up in the prompt. For an agent that really remembers earlier turns, use the chat version of the prompt (hwchase17/react-chat), which includes the history.
 
 ## Multi-agent systems
 
-You can also chain several specialist agents together, each doing one job. Two common layouts:
-
-- Sequential handover: agent A passes its structured output to agent B, then to agent C.
-- Hierarchical (manager and workers): a manager agent splits the task and hands pieces to worker agents.
-
-Example: a weekend London trip. One agent searches flights, a second checks the weather, and a third combines both and recommends indoor museum plans.
+You can also chain several specialist agents together, each doing one job. Two common layouts: sequential handover (agent A passes its structured output to agent B, then to agent C) and hierarchical (a manager agent splits the task and hands pieces to worker agents). Example: a weekend London trip. One agent searches flights, a second checks the weather, and a third combines both and recommends indoor museum plans.
 
 ## Quick facts
 
@@ -134,11 +115,11 @@ Example: a weekend London trip. One agent searches flights, a second checks the 
 | --- | --- |
 | Vague tool descriptions | Say exactly when to use the tool, what input it takes, and what it returns |
 | High temperature (0.8 or more) for agent planning | Use 0 so the AI does not invent tool names or malformed inputs |
-| Leaving `agent_scratchpad` out of the prompt | Always include it, so the AI can see its earlier thoughts and results |
+| Leaving agent_scratchpad out of the prompt | Always include it, so the AI can see its earlier thoughts and results |
 
-## Watch out (outdated code)
+## Outdated code
 
-LangChain is moving agents to LangGraph (Sprint 2). `AgentExecutor`-style code is the older approach, and in LangChain 1.x it is replaced by `create_agent`, which runs the same ReAct loop. The idea (think, act, observe, repeat) stays exactly the same.
+LangChain is moving agents to LangGraph. AgentExecutor-style code is the older approach, and newer versions may move or rename these imports (in current LangChain, create_agent replaces create_react_agent and AgentExecutor). The ReAct idea (think, act, observe, repeat) stays exactly the same.
 
 ## Recap
 

@@ -5,15 +5,15 @@ from langgraph.checkpoint.memory import MemorySaver
 from langgraph.graph import StateGraph, START, END
 
 from src.agents.advisor_agent import (
-    advisor_answer, advisor_placement, advisor_reflect, advisor_reformulate,
-    advisor_retrieve, after_placement, after_reflect, human_approval,
+    advisor_analyze, advisor_answer, advisor_clarify, advisor_placement, advisor_reflect, advisor_reformulate,
+    advisor_retrieve, after_analyze, after_placement, after_reflect, human_approval,
     learner_agent, learner_finish, learner_tools, should_continue,
 )
 from src.agents.assessor_agent import (
     after_grade, after_judge, assessor_finalize, assessor_grade, assessor_judge,
 )
 from src.config import get_llm, log
-from src.state import AgentState, last_user_text
+from src.state import AgentState, create_a2a_message, last_user_text
 
 
 # ---------------------------------------------------------------
@@ -47,8 +47,10 @@ def orchestrator_node(state):
     question = last_user_text(state)
     intent = classify_intent(question, bool(state.get("code")))
     log("orchestrator", f"learner {state.get('learner_id', '?')} -> intent: {intent}")
+    worker = "assessor" if intent == "grading" else "advisor"
+    first_message = create_a2a_message("orchestrator", worker, intent, "routing_request", question)
     return {
-        "intent": intent,
+        "intent": intent, "message_log": [first_message], "quality": "",
         "search_query": "", "context": "", "sources": [], "search_attempts": 0, "context_ok": False,
         "recommendation": "", "target_employer": "", "needs_approval": False,
         "run_output": "", "grade": {}, "judge_feedback": "", "judge_ok": False, "iterations": 0,
@@ -71,6 +73,8 @@ def build_graph():
 
     builder.add_node("orchestrator", orchestrator_node)
 
+    builder.add_node("advisor_analyze", advisor_analyze)
+    builder.add_node("advisor_clarify", advisor_clarify)
     builder.add_node("advisor_retrieve", advisor_retrieve)
     builder.add_node("advisor_reflect", advisor_reflect)
     builder.add_node("advisor_reformulate", advisor_reformulate)
@@ -90,14 +94,19 @@ def build_graph():
         "orchestrator",
         route_by_intent,
         {
-            "curriculum": "advisor_retrieve",
+            "curriculum": "advisor_analyze",
             "learner_info": "learner_agent",
             "placement": "advisor_placement",
             "grading": "assessor_grade",
         },
     )
 
-    # Advisor: agentic RAG loop
+    # Advisor: analyze the question, then the agentic RAG loop
+    builder.add_conditional_edges(
+        "advisor_analyze", after_analyze,
+        {"clarify": "advisor_clarify", "retrieve": "advisor_retrieve"},
+    )
+    builder.add_edge("advisor_clarify", END)
     builder.add_edge("advisor_retrieve", "advisor_reflect")
     builder.add_conditional_edges(
         "advisor_reflect", after_reflect,

@@ -1,16 +1,10 @@
-# Module 1.2: Chaining and Chain Flows in LangChain
-
-Sprints AI and Machine Learning advanced track, Sprint 1 (LangChain).
+# Sprint 1, Module 1, Part 2: Chaining and Chain Flows in LangChain
 
 Chaining means linking prompts, models and parsers into a pipeline. The steps can run one after another (sequential), be sent down one of several paths (router), or run at the same time (parallel).
 
 ## Why it matters
 
-One giant prompt that tries to do everything is slow, inconsistent and hard to debug. Splitting the work into small chains has three benefits:
-
-- Each step is simple, so the AI makes fewer mistakes.
-- You can send a request to the right specialist chain based on what the user wants.
-- Independent tasks can run at the same time, which cuts the waiting time.
+One giant prompt that tries to do everything is slow, inconsistent and hard to debug. Splitting the work into small chains means each step is simple so the AI makes fewer mistakes, you can send a request to the right specialist chain based on what the user wants, and independent tasks can run at the same time, which cuts the waiting time.
 
 ## The three flows
 
@@ -24,22 +18,20 @@ Analogies: sequential is an assembly line, router is a hospital reception desk s
 
 ## Key terms
 
-| Term | In plain words |
-| --- | --- |
-| Sequential chain | Steps run in order. Each step passes its validated output to the next. |
-| Router chain | First classify the request, then branch to a specialized chain. |
-| RunnableParallel | Runs several chains at the same time on the same input and returns all results in one dictionary. |
-| RunnableLambda | Wraps an ordinary Python function so it can sit inside a pipe pipeline. Used for small transformations and for routing logic. |
-| Retrieval QA chain | A chain used in RAG. It searches a knowledge base and puts the retrieved text into the prompt. |
-| PydanticOutputParser | Adds the schema instructions to the prompt and turns the reply into a typed object. |
+- Sequential chain: steps run in order. Each step passes its validated output to the next.
+- Router chain: first classify the request, then branch to a specialized chain.
+- RunnableParallel: runs several chains at the same time on the same input and returns all results in one dictionary.
+- RunnableLambda: wraps an ordinary Python function so it can sit inside a | pipeline. Used for small transformations and for routing logic.
+- Retrieval QA chain: a chain used in RAG. It searches a knowledge base and puts the retrieved text into the prompt.
+- PydanticOutputParser: adds the schema instructions to the prompt and turns the reply into a typed object.
 
 ## The five steps
 
 1. Define Pydantic models and parsers: one "form" per step, so each step has a strict contract.
-2. Build prompt templates with slots, and add the format instructions with `.partial`.
+2. Build prompt templates with slots, and add the format instructions with .partial.
 3. Build the nodes: each node is prompt, model and parser combined into one chain.
-4. Choose how to connect them: pipe them in a line, use `RunnableLambda` for routing, or wrap independent ones in `RunnableParallel`.
-5. Run it with `.invoke()` and check the output. Use verbose logging to see what happens at each step.
+4. Choose how to connect them: pipe them in a line, use RunnableLambda for routing, or wrap independent ones in RunnableParallel.
+5. Run it with .invoke() and check the output. Use verbose logging to see what happens at each step.
 
 ## Demo 1: Sequential chain (city, then itinerary)
 
@@ -82,14 +74,13 @@ sequential_pipeline = (
 sequential_pipeline.invoke({"goal": "adventure hiking"})
 ```
 
-How the connection works, step by step:
+How the connection works:
 
-- Input: `{"goal": "adventure hiking"}`.
-- The `"city"` key runs chain 1, which returns an object like `CityResult(city="Interlaken")`. The `lambda x: x.city` takes out just the text `"Interlaken"`, because chain 2's `{city}` slot needs plain text, not an object.
-- The `"goal"` key passes the original goal along unchanged. Chain 1's output only contains the city, so without this line the goal would be lost and chain 2 would not know the trip is about hiking.
-- The dictionary `{"city": "Interlaken", "goal": "adventure hiking"}` fills both slots of chain 2, which returns an `ItineraryResult`.
-- A `lambda` is just a tiny one-line function: `lambda x: x.city` means "take x and return x.city".
-- `list[str]` in the schema means a list of texts.
+- Input: {"goal": "adventure hiking"}.
+- The "city" key runs chain 1, which returns an object like CityResult(city="Interlaken"). The lambda x: x.city takes out just the text "Interlaken", because chain 2's {city} slot needs plain text, not an object.
+- The "goal" key passes the original goal along unchanged. Chain 1's output only contains the city, so without this line the goal would be lost and chain 2 would not know the trip is about hiking.
+- The dictionary {"city": "Interlaken", "goal": "adventure hiking"} fills both slots of chain 2, which returns an ItineraryResult.
+- A lambda is just a tiny one-line function: lambda x: x.city means "take x and return x.city". list[str] in the schema means a list of texts.
 
 ## Demo 2: Router (classify, then pick a chain)
 
@@ -134,11 +125,9 @@ full_router = (
 full_router.invoke({"query": "I need knee surgery recovery in Germany"})
 ```
 
-How it works:
-
-- `Literal["fun", "medical"]` limits the classifier to exactly those two answers, so it cannot invent a third category.
-- Step 1: the classifier chain returns a dictionary like `{"travel_type": "medical"}`. The first `RunnableLambda` bundles it with the original query as `{"route": ..., "query": ...}`.
-- Step 2: `route_traffic` is an ordinary Python `if` statement. It reads the category and runs only the matching chain.
+- Literal["fun", "medical"] limits the classifier to exactly those two answers, so it cannot invent a third category.
+- Step 1: the classifier chain returns a dictionary like {"travel_type": "medical"}. The first RunnableLambda bundles it with the original query as {"route": ..., "query": ...}.
+- Step 2: route_traffic is an ordinary Python if statement. It reads the category and runs only the matching chain.
 - Use temperature 0 for the classifier so the same query always goes to the same place.
 
 ## Demo 3: Parallel (packing list and food guide at once)
@@ -184,10 +173,8 @@ result = parallel_chain.invoke({"city": "Tokyo"})
 # result["packing"] and result["food"] hold the two answers
 ```
 
-How it works:
-
-- Both chains receive the same input (`{"city": "Tokyo"}`) and run at the same time.
-- The result is one dictionary with a key for each branch (`packing` and `food`).
+- Both chains receive the same input ({"city": "Tokyo"}) and run at the same time.
+- The result is one dictionary with a key for each branch (packing and food).
 - Speed: if each chain takes 3 seconds, running them one after another takes about 6 seconds, and running them in parallel takes about 3.
 
 ## How to choose a flow
@@ -200,17 +187,17 @@ How it works:
 ## Quick facts
 
 - Temperature 0 on classification (router) nodes keeps the routing consistent.
-- The pipe operator `|` is how LCEL combines runnables.
-- `RunnableParallel` runs independent AI calls at the same time to reduce total waiting time.
+- The pipe operator | is how LCEL combines runnables.
+- RunnableParallel runs independent AI calls at the same time to reduce total waiting time.
 - Pydantic models between steps catch missing or wrong-typed fields before the next step breaks.
 
 ## Common mistakes
 
 | Mistake | Fix |
 | --- | --- |
-| Running independent tasks one after another | Use `RunnableParallel` so they run at the same time |
+| Running independent tasks one after another | Use RunnableParallel so they run at the same time |
 | High temperature on a router or classifier | Set temperature to 0 so classification is consistent |
-| Forgetting the format instructions when using a parser | Add `.partial(format_instructions=parser.get_format_instructions())` to the prompt |
+| Forgetting the format instructions when using a parser | Add .partial(format_instructions=parser.get_format_instructions()) to the prompt |
 | Passing outputs between chains with hard-coded keys and no validation | Validate in-between results with Pydantic so missing keys are caught early |
 
 ## Recap

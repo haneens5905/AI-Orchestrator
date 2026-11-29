@@ -9,7 +9,7 @@ from langchain_core.output_parsers import PydanticOutputParser
 from langchain_classic.output_parsers import OutputFixingParser
 
 from src.config import MAX_ITERATIONS, get_llm, log
-from src.state import last_user_text
+from src.state import add_log, last_user_text
 from src.tools.code_repl import run_python_code
 
 load_dotenv()
@@ -139,7 +139,8 @@ def assessor_grade(state):
         text = f"Unable to verify: {outcome['reason']}"
         log("assessor_grade", text)
         return {"grade": {}, "iterations": iterations,
-                "messages": [AIMessage(content=text)], "final_answer": text}
+                "messages": [AIMessage(content=text)], "final_answer": text,
+                "message_log": add_log(state, "assessor", "orchestrator", "grade_code", "result", text)}
 
     log("assessor_grade", f"score {outcome['grade']['score']}, {outcome['grade']['pass_status']}")
     return {"grade": outcome["grade"], "run_output": outcome["run_output"], "iterations": iterations}
@@ -162,7 +163,10 @@ def assessor_judge(state):
         log("assessor_judge", f"judge failed: {e}")
         return {"judge_ok": True, "judge_feedback": "judge unavailable"}
     log("assessor_judge", f"approved = {approved} | {feedback}")
-    return {"judge_ok": approved, "judge_feedback": feedback}
+    return {
+        "judge_ok": approved, "judge_feedback": feedback,
+        "message_log": add_log(state, "judge", "assessor", "review_grade", "feedback", feedback),
+    }
 
 
 def after_judge(state):
@@ -185,4 +189,7 @@ def assessor_finalize(state):
                      f"Judge note: {state['judge_feedback']})")
     text = "\n".join(lines)
     log("assessor_finalize", f"done after {state['iterations']} iteration(s)")
-    return {"messages": [AIMessage(content=text)], "final_answer": text}
+    return {
+        "messages": [AIMessage(content=text)], "final_answer": text,
+        "message_log": add_log(state, "assessor", "orchestrator", "grade_code", "result", text),
+    }

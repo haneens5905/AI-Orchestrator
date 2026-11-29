@@ -22,7 +22,8 @@ def start_up():
 def chat(app, learner_id, text, **extra):
     """Send one student message through the graph.
     If the graph pauses for human approval, ask the human and resume."""
-    config = {"configurable": {"thread_id": learner_id}}   # one thread per student
+    # one thread per student, and a step limit so an agent can never loop forever
+    config = {"configurable": {"thread_id": learner_id}, "recursion_limit": 25}
     saved = app.get_state(config)
     count_before = len(saved.values["messages"]) if saved.values else 0
 
@@ -40,12 +41,17 @@ def chat(app, learner_id, text, **extra):
         print("\n>>> PAUSED: human approval needed")
         print(f">>> Learner: {info['learner_id']} | Employer: {info['employer']}")
         print(f">>> Recommendation: {info['recommendation']}")
-        decision = input(">>> Human advisor, approve? (yes/no): ")
+        decision = input(">>> Human advisor, approve? (yes/no): ").strip().lower()
+        while decision not in ["yes", "no"]:
+            decision = input(">>> Please type yes or no: ").strip().lower()
         result = app.invoke(Command(resume=decision), config=config)
 
     print("\n--- Messages in this run (HumanMessage, AIMessage, ToolMessage) ---")
     for message in result["messages"][count_before:]:
         message.pretty_print()
+    print("\n--- A2A message log (who sent what to whom) ---")
+    for m in result["message_log"]:
+        print(f"{m['sender']} -> {m['recipient']} | {m['task']} | {m['message_type']} | {m['content'][:70]}")
     return result
 
 

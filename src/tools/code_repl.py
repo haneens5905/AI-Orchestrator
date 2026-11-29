@@ -3,7 +3,8 @@ import os
 import subprocess
 import sys
 
-from langchain_core.tools import Tool
+from pydantic import BaseModel, Field
+from langchain_core.tools import tool
 
 TIMEOUT_SECONDS = 5
 MAX_OUTPUT_CHARS = 2000
@@ -91,15 +92,20 @@ def run_python_code(code: str) -> str:
         return json.dumps({"status": "unable_to_verify", "reason": str(e)})
 
 
-python_repl_tool = Tool(
-    name="PythonREPL",
-    func=run_python_code,
-    description=(
-        "Runs a student's Python code in a safe sandbox and returns what it printed "
-        "and any error message as JSON. Input: the Python code as text. "
-        "Has no file access, no imports, and a 5 second time limit."
-    ),
-)
+class CodeInput(BaseModel):
+    """Sprint 2 (module 3.1): the exact input the Python REPL tool accepts."""
+    code: str = Field(description="the student's Python code as text")
+
+
+@tool("PythonREPL", args_schema=CodeInput)
+def python_repl_tool(code: str) -> str:
+    """Runs a student's Python code in a safe sandbox and returns what it printed and any error as JSON.
+    The code runs in a separate process with restricted built-in functions, no file access,
+    no imports and a 5 second time limit.
+    Returns {"status": "ok" or "error", "stdout": "...", "stderr": "..."},
+    {"status": "blocked", "reason": "..."} if the code uses a forbidden word,
+    or {"status": "unable_to_verify", "reason": "..."} if the tool fails or times out."""
+    return run_python_code(code)
 
 
 if __name__ == "__main__":

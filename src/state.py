@@ -14,8 +14,10 @@ class AgentState(TypedDict):
     messages: Annotated[list, add_messages]
     learner_id: str
     intent: str
+    message_log: list
 
     # Advisor: agentic RAG
+    quality: str
     search_query: str
     context: str
     sources: list
@@ -46,3 +48,33 @@ def last_user_text(state) -> str:
         if message.type == "human":
             return message.content
     return ""
+
+
+# ---------------------------------------------------------------
+# Sprint 2, module 4.2: A2A-style messages between the agents
+# ---------------------------------------------------------------
+class A2AMessage(TypedDict):
+    """A labeled envelope: who sent it, who gets it, the job, the kind, the text."""
+    sender: str
+    recipient: str
+    task: str
+    message_type: str
+    content: str
+
+
+def create_a2a_message(sender, recipient, task, msg_type, content):
+    """Build one A2A message and print a short log line, so every hop can be traced."""
+    print(f"[A2A] {sender} -> {recipient} | task: {task} | type: {msg_type}")
+    return {
+        "sender": sender,
+        "recipient": recipient,
+        "task": task,
+        "message_type": msg_type,
+        "content": content,
+    }
+
+
+def add_log(state, sender, recipient, task, msg_type, content):
+    """Return the message log of this request with one new message added."""
+    message = create_a2a_message(sender, recipient, task, msg_type, content)
+    return state.get("message_log", []) + [message]

@@ -1,6 +1,4 @@
-# Module 3.2: Knowledge Integration and Retrieval (RAG)
-
-Sprints AI and Machine Learning advanced track, Sprint 1 (LangChain).
+# Sprint 1, Module 3, Part 2: Knowledge Integration and Retrieval
 
 RAG (Retrieval-Augmented Generation) gives the AI your own documents to look things up in. You store the documents as vectors, retrieve the pieces closest to the question, and put them in the prompt so the answer is grounded in real data.
 
@@ -24,14 +22,12 @@ RAG has five main stages: ingestion, vectorization, storage, retrieval and gener
 
 ## Key terms
 
-| Term | In plain words |
-| --- | --- |
-| RAG | Retrieve relevant text from a database first, then let the AI answer using it. |
-| Chunk overlap | The part of the text shared between neighbouring chunks, so a sentence or idea cut at a boundary is not lost. |
-| Vector embedding | A list of numbers that captures the meaning of a text. Similar meanings have similar vectors. |
-| ChromaDB | A free vector database that stores embeddings and finds similar ones. |
-| ReAct agent | An agent that reasons and picks tools (see 3.1). Here it can fall back to web search. |
-| Langfuse | A free tool that records what your AI app does: speed, tokens, cost and the exact prompts. |
+- RAG: retrieve relevant text from a database first, then let the AI answer using it.
+- Chunk overlap: the part of the text shared between neighbouring chunks, so a sentence or idea cut at a boundary is not lost.
+- Vector embedding: a list of numbers that captures the meaning of a text. Similar meanings have similar vectors.
+- ChromaDB: a free vector database that stores embeddings and finds similar ones.
+- ReAct agent: an agent that reasons and picks tools. Here it can fall back to web search.
+- Langfuse: a free tool that records what your AI app does: speed, tokens, cost and the exact prompts.
 
 ## The six steps
 
@@ -48,9 +44,7 @@ RAG has five main stages: ingestion, vectorization, storage, retrieval and gener
 O = S x [0.10, 0.25]
 ```
 
-Plain words: set the overlap (O) to 10 to 25 percent of the chunk size (S). Example: with chunks of 400 characters, use an overlap between 40 and 100. The demo uses 40, which is 10 percent.
-
-Why overlap at all: if a sentence is cut in half at a chunk boundary, both halves lose meaning. Overlap repeats a little text on both sides of the cut, so context is preserved. Too much overlap just wastes space in the index.
+Set the overlap (O) to 10 to 25 percent of the chunk size (S). Example: with chunks of 400 characters, use an overlap between 40 and 100. The demo uses 40, which is 10 percent. Why overlap at all: if a sentence is cut in half at a chunk boundary, both halves lose meaning. Overlap repeats a little text on both sides of the cut, so context is preserved. Too much overlap just wastes space in the index.
 
 ## Demo 1: Loading and splitting
 
@@ -69,11 +63,9 @@ chunked_docs = text_splitter.split_documents(documents)
 print(f"Created {len(chunked_docs)} chunks from {len(documents)} raw documents.")
 ```
 
-What each part does:
-
-- `CSVLoader` reads the CSV file and turns each row into a document object.
-- `RecursiveCharacterTextSplitter` cuts documents into pieces of at most 400 characters. "Recursive" means it tries to break at natural places first (paragraphs, then lines, then spaces), so it avoids cutting in the middle of words when it can.
-- `chunk_overlap=40` repeats 40 characters between neighbouring chunks (10 percent).
+- CSVLoader reads the CSV file and turns each row into a document object.
+- RecursiveCharacterTextSplitter cuts documents into pieces of at most 400 characters. "Recursive" means it tries to break at natural places first (paragraphs, then lines, then spaces), so it avoids cutting in the middle of words when it can.
+- chunk_overlap=40 repeats 40 characters between neighbouring chunks (10 percent).
 - The last line prints how many chunks were created from how many original documents.
 
 ## Demo 2: Storing in ChromaDB and searching
@@ -99,24 +91,16 @@ for i, doc in enumerate(results, 1):
     print(f"Chunk {i}: {doc.page_content[:120]}...")
 ```
 
-What each part does:
-
-- `OpenAIEmbeddings` is the model that turns text into vectors.
-- `Chroma.from_documents` embeds every chunk and stores the vectors together with the text. `persist_directory` saves everything to a folder on disk, so next time you can load it instead of paying to embed again.
-- `similarity_search(query, k=3)` is where text meets vectors. The question is turned into a vector by the same embedding model you stored with, then Chroma returns the 3 closest chunks.
-- The loop prints the first 120 characters of each result (`page_content`).
+- OpenAIEmbeddings is the model that turns text into vectors.
+- Chroma.from_documents embeds every chunk and stores the vectors together with the text. persist_directory saves everything to a folder on disk, so next time you can load it instead of paying to embed again.
+- similarity_search(query, k=3) is where text meets vectors. The question is turned into a vector by the same embedding model you stored with, then Chroma returns the 3 closest chunks. You never see that step because it happens inside the call.
+- The loop prints the first 120 characters of each result (page_content).
 - Search is by meaning, not keywords: the question about "severe headache" can match a chunk about migraines even if the words differ.
-- Newer LangChain versions use a separate package for this (`langchain-chroma`).
+- Newer LangChain versions use a separate package for this (langchain-chroma), and the splitter lives in langchain-text-splitters, so if the import fails, check the docs.
 
 ## Agentic RAG: a fallback for questions the database cannot answer
 
-A plain RAG pipeline always retrieves something, even if nothing relevant exists. An agentic version wraps retrieval as a tool (like in 3.1) and gives the agent a second tool such as web search:
-
-1. The agent first searches the vector database.
-2. If the results do not answer the question, it uses the web search tool instead.
-3. It then writes the final answer from whichever source worked.
-
-This stops the system from failing, or inventing an answer, when a question falls outside your documents.
+A plain RAG pipeline always retrieves something, even if nothing relevant exists. An agentic version wraps retrieval as a tool and gives the agent a second tool such as web search. The agent first searches the vector database. If the results do not answer the question, it uses the web search tool instead. It then writes the final answer from whichever source worked. This stops the system from failing, or inventing an answer, when a question falls outside your documents.
 
 ## Demo 3: Monitoring with Langfuse
 
@@ -139,12 +123,14 @@ response = llm.invoke(
 print(response.content)
 ```
 
-What each part does:
-
-- `CallbackHandler` connects your app to your Langfuse account using your keys.
-- Passing it in `config={"callbacks": [...]}` makes every call get recorded. Nothing else in your code changes.
+- CallbackHandler connects your app to your Langfuse account using your keys.
+- Passing it in config={"callbacks": [...]} makes every call get recorded. Nothing else in your code changes.
 - In the Langfuse dashboard you can then see the speed, the number of tokens, the cost in dollars, and the full prompt that was sent, including hidden prompts that frameworks add for you.
-- Why it matters: without it you cannot tell why an answer was slow, wrong or expensive.
+- Without it you cannot tell why an answer was slow, wrong or expensive. Import paths here may differ in newer versions of Langfuse and LangChain, so check their docs if you get an ImportError.
+
+## Same embedding model for storing and searching
+
+The same embedding model must be used for both storing and searching. Otherwise the question vector and the stored vectors are not comparable.
 
 ## Quick facts
 
@@ -153,7 +139,6 @@ What each part does:
 - Temperature 0 keeps the AI strict and factual.
 - Agentic RAG avoids failure by falling back to a tool like Google search when retrieval finds nothing useful.
 - Langfuse shows speed, cost and hidden prompts in real time.
-- The same embedding model must be used for both storing and searching.
 
 ## Common mistakes
 

@@ -10,7 +10,7 @@ from langgraph.prebuilt import ToolNode
 from langgraph.types import interrupt
 
 from src.config import MAX_SEARCHES, TIER1_PARTNERS, get_llm, log
-from src.state import last_user_text
+from src.state import add_log, last_user_text
 from src.tools.db_queries import run_sql_query, sql_tool
 from src.tools.rag_retriever import search_docs
 
@@ -92,6 +92,31 @@ def write_answer(question, context):
     return reply.content
 
 
+def advisor_analyze(state):
+    """Node (module 3.2): is the question clear enough? Fewer than 3 words = vague."""
+    quality = "vague" if len(last_user_text(state).split()) < 3 else "good"
+    log("advisor_analyze", f"question quality: {quality}")
+    return {"quality": quality}
+
+
+def after_analyze(state):
+    """Conditional edge: vague questions go to clarify, good ones go to retrieve."""
+    if state["quality"] == "vague":
+        return "clarify"
+    return "retrieve"
+
+
+def advisor_clarify(state):
+    """Node: ask the student for more detail instead of searching with a vague question."""
+    text = ("Your question is a bit short. Please tell me more, for example "
+            "which module or concept you mean.")
+    log("advisor_clarify", "asked the student for more detail")
+    return {
+        "messages": [AIMessage(content=text)], "final_answer": text,
+        "message_log": add_log(state, "advisor", "orchestrator", "clarify", "result", text),
+    }
+
+
 def advisor_retrieve(state):
     """Node: search ChromaDB for the closest chunks."""
     question = last_user_text(state)
@@ -142,7 +167,10 @@ def advisor_answer(state):
         text = write_answer(last_user_text(state), state["context"])
         text = text + "\n\nSources: " + ", ".join(state["sources"])
     log("advisor_answer", "answer ready")
-    return {"messages": [AIMessage(content=text)], "final_answer": text}
+    return {
+        "messages": [AIMessage(content=text)], "final_answer": text,
+        "message_log": add_log(state, "advisor", "orchestrator", "curriculum_answer", "result", text),
+    }
 
 
 # ---------------------------------------------------------------
@@ -176,7 +204,11 @@ def should_continue(state):
 def learner_finish(state):
     """Node: save the last AI message as the final answer."""
     log("learner_finish", "ReAct loop finished")
-    return {"final_answer": state["messages"][-1].content}
+    text = state["messages"][-1].content
+    return {
+        "final_answer": text,
+        "message_log": add_log(state, "advisor", "orchestrator", "learner_info", "result", text),
+    }
 
 
 # ---------------------------------------------------------------
@@ -217,7 +249,10 @@ def advisor_placement(state):
     found = get_learner_record(state.get("learner_id", ""))
     if found["status"] != "ok":
         text = f"Unable to verify: {found['reason']}"
-        return {"messages": [AIMessage(content=text)], "final_answer": text, "needs_approval": False}
+        return {
+            "messages": [AIMessage(content=text)], "final_answer": text, "needs_approval": False,
+            "message_log": add_log(state, "advisor", "orchestrator", "placement", "result", text),
+        }
 
     record = found["record"]
     if record["readiness_status"] != "Ready for Placement":
@@ -225,7 +260,10 @@ def advisor_placement(state):
                 f"(status: {record['readiness_status']}, completed modules: "
                 f"{record['completed_modules']}).")
         log("advisor_placement", "learner not ready, no recommendation")
-        return {"messages": [AIMessage(content=text)], "final_answer": text, "needs_approval": False}
+        return {
+            "messages": [AIMessage(content=text)], "final_answer": text, "needs_approval": False,
+            "message_log": add_log(state, "advisor", "orchestrator", "placement", "result", text),
+        }
 
     employer = record["preferred_employers"].split(",")[0].strip()
     recommendation = write_recommendation(record, employer)
@@ -233,10 +271,15 @@ def advisor_placement(state):
     log("advisor_placement", f"recommend {employer}, needs human approval = {needs_approval}")
 
     if needs_approval:
-        return {"recommendation": recommendation, "target_employer": employer, "needs_approval": True}
+        return {
+            "recommendation": recommendation, "target_employer": employer, "needs_approval": True,
+            "message_log": add_log(state, "advisor", "human_reviewer", "approve_placement",
+                                   "approval_request", recommendation),
+        }
     return {
         "recommendation": recommendation, "target_employer": employer, "needs_approval": False,
         "messages": [AIMessage(content=recommendation)], "final_answer": recommendation,
+        "message_log": add_log(state, "advisor", "orchestrator", "placement", "result", recommendation),
     }
 
 
@@ -262,4 +305,8 @@ def human_approval(state):
     else:
         text = ("This placement recommendation was not approved by a human advisor, "
                 "so it was not sent.")
-    return {"messages": [AIMessage(content=text)], "final_answer": text}
+    return {
+        "messages": [AIMessage(content=text)], "final_answer": text,
+        "message_log": add_log(state, "human_reviewer", "orchestrator", "approve_placement",
+                               "approval_decision", f"{decision} -> approved = {approved}"),
+    }
