@@ -6,5 +6,7 @@ langchain-text-splitters
 langchain-classic
 langgraph
 chromadb
+tiktoken
 pydantic
 python-dotenv
+pandas
