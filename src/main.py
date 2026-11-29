@@ -63,6 +63,8 @@ def run_demo():
     # 1. a student asks a curriculum question (Agentic RAG)
     chat(app, "SPR-1013", "What is the difference between a router chain and a parallel chain?")
 
+    input("\n[Demo] Press Enter for scenario 2 (code grading)...")
+
     # 2. a student submits code to be graded (REPL sandbox + evaluator-optimizer)
     chat(
         app, "SPR-1013", "Please grade my code",
@@ -70,8 +72,12 @@ def run_demo():
         code="def add(a, b):\n    return a - b\nprint(add(2, 3))",
     )
 
+    input("\n[Demo] Press Enter for scenario 3 (human approval)...")
+
     # 3. placement for a learner whose top choice is Fawry (human approval)
     chat(app, "SPR-1001", "Which company should I apply to?")
+
+    input("\n[Demo] Press Enter for scenario 4 (learner not ready)...")
 
     # 4. a learner who is not ready yet (no recommendation, no guessing)
     chat(app, "SPR-1007", "Which company should I apply to?")
